@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: coffee-shop-backend-db
+    environment:
+      POSTGRES_DB: coffee_shop
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      - ./database/reviews.sql:/docker-entrypoint-initdb.d/02-reviews.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d coffee_shop"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build: .
+    container_name: coffee-shop-api
+    ports:
+      - "4000:4000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://admin:password@postgres:5432/coffee_shop
+      - JWT_SECRET=your-super-secret-jwt-key-here-make-it-long
+      - FRONTEND_URL=http://localhost:5173
+      - PORT=4000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: npm run dev
+
+volumes:
+  postgres_data:
